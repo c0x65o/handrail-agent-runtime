@@ -1,0 +1,46 @@
+name: Agent runtime image
+on:
+  schedule:
+    - cron: '23 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agent-runtime-publication
+  cancel-in-progress: false
+
+jobs:
+  rebuild:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      IMAGE: handrail/agent-runtime
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and test candidate offline
+        run: |
+          docker build --pull -t agent-runtime-candidate .
+          docker run --rm --network none agent-runtime-candidate /opt/agent-runtime/smoke.sh
+      - name: Publish qualified image
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin
+          ref="$IMAGE:$(date -u +%F)-${GITHUB_SHA:0:12}"
+          if docker pull "$ref" >pull.log 2>&1; then
+            docker run --rm --network none "$ref" /opt/agent-runtime/smoke.sh
+          elif grep -q 'manifest unknown' pull.log; then
+            docker tag agent-runtime-candidate "$ref"
+            docker push "$ref"
+          else
+            cat pull.log >&2
+            exit 1
+          fi
+          docker tag "$ref" "$IMAGE:stable"
+          docker push "$IMAGE:stable"

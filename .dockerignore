@@ -1,0 +1,5 @@
+**
+!versions.json
+!scripts/
+scripts/*
+!scripts/smoke.sh
