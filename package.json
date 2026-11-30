@@ -1,0 +1,7 @@
+{
+  "name": "handrail-agent-runtime",
+  "private": true,
+  "dependencies": {
+    "@handrail/lease": "git+https://git@github.com/c0x65o/handrail-lease-sdk.git#c06d72d5b92b9d2afafbefc197ef212cbe022d1f"
+  }
+}

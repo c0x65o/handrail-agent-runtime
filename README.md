@@ -2,7 +2,7 @@
 
 Shared Linux amd64 worker base for Handrail projects. Debian Bookworm slim includes Node 22, Python 3 with pip and venv, git, build-essential (gcc, g++ and make), CMake, ripgrep, jq, curl, CA certificates and tini. Codex, Claude Code, Grok Build and Antigravity (`agy`) are on PATH. See [versions.json](versions.json) for the dev harness pins and Antigravity archive checksum.
 
-**Availability.** The first stable publication requires the lease SDK package and a passing offline doctor check. The Dockerfile reserves `HANDRAIL_LEASE_SDK_COMMIT` for the SDK integration. TODO when the package lands, add its public HTTPS Git dependency pinned to a full commit and matching lockfile, build it during normal installation, and expose the package's own wrapper.
+The image includes the Node lease SDK and its `handrail-lease` wrapper. The Git dependency in `package.json` and `package-lock.json` pins the SDK commit. npm compiles the SDK during installation.
 
 ## Use in a project
 
@@ -17,16 +17,18 @@ USER agent
 COPY --chown=agent:agent . /work
 ```
 
-The entrypoint is tini. Commands run as the unprivileged agent user in /work with a fresh home. Supply per-session credentials and configuration through the lease wrapper at runtime when available. The build context allowlist excludes developer homes, login files and repository metadata.
+The entrypoint is tini. Commands run as the unprivileged agent user in /work with a fresh home. Supply per-session credentials and configuration through the lease wrapper at runtime. The build context allowlist excludes developer homes, login files and repository metadata.
 
 For reproducible deployments, replace `stable` with a published UTC date and 12-character commit tag (`YYYY-MM-DD-<shortsha>`), or use `FROM ghcr.io/c0x65o/handrail-agent-runtime@sha256:<published-digest>`. Previous dated tags stay available when stable advances.
 
 ## Rebuild and verification
 
 ```bash
-docker build --pull -t ghcr.io/c0x65o/handrail-agent-runtime:dev .
+scripts/build.sh --pull -t ghcr.io/c0x65o/handrail-agent-runtime:dev
 docker run --rm --network none ghcr.io/c0x65o/handrail-agent-runtime:dev /opt/agent-runtime/smoke.sh
 ```
+
+The build helper fetches the SDK through HTTPS using the builder’s Git access and supplies its pinned Git objects through a temporary BuildKit mount. For Actions, grant read access to the private SDK repository via the `LEASE_SDK_READ_TOKEN` Actions secret. Registry publication uses the separate automatic workflow token.
 
 The smoke script checks the default user, writable workdir and empty home, each exact CLI version, a compiled C program, Python venv, Node 22, Git, and handrail-lease doctor. A missing SDK fails the gate.
 

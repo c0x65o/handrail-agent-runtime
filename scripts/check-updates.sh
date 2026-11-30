@@ -16,7 +16,7 @@ jq --arg codex "$(npm view @openai/codex dist-tags.latest)" \
    '.codex=$codex | .claude=$claude | .grok=$grok | .agy=$agy | .agy_linux_x64_sha256=$sum' \
    versions.json > "$tmp/versions.json"
 jq -e '[.codex,.claude,.grok,.agy] | all(test("^[0-9]+\\.[0-9]+\\.[0-9]+$"))' "$tmp/versions.json" >/dev/null
-docker build --pull --iidfile "$tmp/image-id" "$tmp"
+(cd "$tmp" && scripts/build.sh --pull --iidfile "$tmp/image-id")
 docker run --rm --network none "$(cat "$tmp/image-id")" /opt/agent-runtime/smoke.sh
 test "$(git branch --show-current)" = main
 test -z "$(git status --porcelain)"

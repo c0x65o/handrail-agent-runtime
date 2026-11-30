@@ -3,3 +3,5 @@
 !scripts/
 scripts/*
 !scripts/smoke.sh
+!package.json
+!package-lock.json

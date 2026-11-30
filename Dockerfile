@@ -18,10 +18,21 @@ RUN set -eu; test "$(dpkg --print-architecture)" = amd64; \
     tar -xOzf /tmp/agy.tar.gz antigravity > /usr/local/bin/agy; \
     chmod 755 /usr/local/bin/agy; rm /tmp/agy.tar.gz
 
-# TODO install the public HTTPS Git dependency with a full SHA and lockfile
-# once c0x65o/handrail-lease-sdk provides its package and doctor command.
-ARG HANDRAIL_LEASE_SDK_COMMIT
-RUN test -z "$HANDRAIL_LEASE_SDK_COMMIT" || { echo 'Lease SDK installation pending' >&2; exit 1; }
+COPY package.json package-lock.json ./
+# Use the builder's credential-free Git object cache when supplied.
+RUN --mount=type=secret,id=lease_bundle \
+    set -eu; \
+    if [ -s /run/secrets/lease_bundle ]; then \
+      git clone --bare /run/secrets/lease_bundle /tmp/lease.git; \
+      git --git-dir=/tmp/lease.git symbolic-ref HEAD refs/heads/build-pin; \
+      export GIT_CONFIG_COUNT=1 \
+        GIT_CONFIG_KEY_0=url.file:///tmp/lease.git.insteadOf \
+        GIT_CONFIG_VALUE_0=https://git@github.com/c0x65o/handrail-lease-sdk.git; \
+    fi; \
+    npm ci --no-audit --no-fund; \
+    ln -s /opt/agent-runtime/node_modules/.bin/handrail-lease /usr/local/bin/handrail-lease; \
+    npm cache clean --force; \
+    if [ -d /tmp/lease.git ]; then find /tmp/lease.git -depth -delete; fi
 COPY scripts/smoke.sh /opt/agent-runtime/smoke.sh
 RUN useradd --create-home --no-log-init --skel /var/empty --shell /bin/bash agent \
     && install -d -o agent -g agent /work
@@ -29,4 +40,5 @@ ENV HOME=/home/agent DISABLE_AUTOUPDATER=1
 USER agent
 WORKDIR /work
 ENTRYPOINT ["/usr/bin/tini","--"]
+LABEL org.opencontainers.image.source="https://github.com/c0x65o/handrail-agent-runtime"
 CMD ["/bin/bash"]
