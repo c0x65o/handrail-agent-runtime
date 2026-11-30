@@ -6,6 +6,7 @@ on:
 
 permissions:
   contents: read
+  packages: write
 
 concurrency:
   group: agent-runtime-publication
@@ -16,7 +17,7 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     env:
-      IMAGE: handrail/agent-runtime
+      IMAGE: ghcr.io/c0x65o/handrail-agent-runtime
     steps:
       - uses: actions/checkout@v4
         with:
@@ -27,20 +28,33 @@ jobs:
           docker run --rm --network none agent-runtime-candidate /opt/agent-runtime/smoke.sh
       - name: Publish qualified image
         env:
-          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
-          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          printf '%s' "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           ref="$IMAGE:$(date -u +%F)-${GITHUB_SHA:0:12}"
-          if docker pull "$ref" >pull.log 2>&1; then
+          # Only a missing manifest permits creation. Surface auth and transport errors.
+          pull_if_present() {
+            if docker pull "$1" >pull.log 2>&1; then
+              return 0
+            elif grep -Eqi 'manifest unknown|name unknown' pull.log; then
+              return 1
+            fi
+            cat pull.log >&2
+            exit 2
+          }
+          if pull_if_present "$ref"; then
             docker run --rm --network none "$ref" /opt/agent-runtime/smoke.sh
-          elif grep -q 'manifest unknown' pull.log; then
+          else
             docker tag agent-runtime-candidate "$ref"
             docker push "$ref"
-          else
-            cat pull.log >&2
-            exit 1
+          fi
+          if pull_if_present "$IMAGE:stable"; then
+            if [[ "$(docker image inspect -f '{{.Id}}' "$IMAGE:stable")" == "$(docker image inspect -f '{{.Id}}' "$ref")" ]]; then
+              exit 0
+            fi
+            docker tag "$IMAGE:stable" "$IMAGE:stable-prev"
+            docker push "$IMAGE:stable-prev"
           fi
           docker tag "$ref" "$IMAGE:stable"
           docker push "$IMAGE:stable"

@@ -9,7 +9,7 @@ Shared Linux amd64 worker base for Handrail projects. Debian Bookworm slim inclu
 After first publication, a child Dockerfile can inherit the CLIs and add project tools:
 
 ```dockerfile
-FROM handrail/agent-runtime:stable
+FROM ghcr.io/c0x65o/handrail-agent-runtime:stable
 USER root
 RUN apt-get update && apt-get install -y --no-install-recommends unzip \
     && rm -rf /var/lib/apt/lists/*
@@ -19,17 +19,17 @@ COPY --chown=agent:agent . /work
 
 The entrypoint is tini. Commands run as the unprivileged agent user in /work with a fresh home. Supply per-session credentials and configuration through the lease wrapper at runtime when available. The build context allowlist excludes developer homes, login files and repository metadata.
 
-For reproducible deployments, replace `stable` with a published UTC date and 12-character commit tag (`YYYY-MM-DD-<shortsha>`), or use `FROM handrail/agent-runtime@sha256:<published-digest>`. Previous dated tags stay available when stable advances.
+For reproducible deployments, replace `stable` with a published UTC date and 12-character commit tag (`YYYY-MM-DD-<shortsha>`), or use `FROM ghcr.io/c0x65o/handrail-agent-runtime@sha256:<published-digest>`. Previous dated tags stay available when stable advances.
 
 ## Rebuild and verification
 
 ```bash
-docker build --pull -t handrail/agent-runtime:dev .
-docker run --rm --network none handrail/agent-runtime:dev /opt/agent-runtime/smoke.sh
+docker build --pull -t ghcr.io/c0x65o/handrail-agent-runtime:dev .
+docker run --rm --network none ghcr.io/c0x65o/handrail-agent-runtime:dev /opt/agent-runtime/smoke.sh
 ```
 
 The smoke script checks the default user, writable workdir and empty home, each exact CLI version, a compiled C program, Python venv, Node 22, Git, and handrail-lease doctor. A missing SDK fails the gate.
 
-The Agent runtime image GitHub Actions workflow runs Mondays at 05:23 UTC or on manual dispatch from main. It builds on an amd64 runner, runs offline smoke and publishes the dated tag before advancing stable. Re-running on the same UTC day and commit rechecks the existing dated image. Publication requires write access to the Docker Hub handrail/agent-runtime repository via Actions secrets DOCKERHUB_USERNAME and DOCKERHUB_TOKEN. This builds a base image without deploying a project service.
+The Agent runtime image GitHub Actions workflow runs Mondays at 05:23 UTC or on manual dispatch from main. It builds on an amd64 runner, runs offline smoke and publishes the dated tag before advancing stable. Re-running on the same UTC day and commit rechecks the existing dated image. The workflow uses the repository’s automatic GitHub Actions token with `packages: write` to publish to GHCR. Before moving `stable` to a different image, it saves the current image as `stable-prev`. The first publication creates `stable` alone alongside the dated tag. Worker pods can use their existing Handrail GHCR pull secrets. This builds a base image without deploying a project service.
 
 Weekly runs retain the checked-in CLI versions. To evaluate newer upstream versions, run `scripts/check-updates.sh` on a clean main checkout with Docker, npm, jq, curl and git. It builds a temporary candidate and updates the local manifest only after smoke passes. Review the diff for host compatibility before committing it.
