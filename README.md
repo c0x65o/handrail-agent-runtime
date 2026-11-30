@@ -28,7 +28,7 @@ scripts/build.sh --pull -t ghcr.io/c0x65o/handrail-agent-runtime:dev
 docker run --rm --network none ghcr.io/c0x65o/handrail-agent-runtime:dev /opt/agent-runtime/smoke.sh
 ```
 
-The build helper fetches the SDK through HTTPS using the builder’s Git access and supplies its pinned Git objects through a temporary BuildKit mount. For Actions, grant read access to the private SDK repository via the `LEASE_SDK_READ_TOKEN` Actions secret. Registry publication uses the separate automatic workflow token.
+The scheduled build reads a credential-free snapshot of the pinned SDK commit from this private repository. When the SDK pin changes, run `scripts/cache-lease-sdk.sh /path/to/handrail-lease-sdk` on the Handrail build host. The build checks the commit and Git object integrity, mounts the snapshot only for npm installation, and uses the workflow token for GHCR publication.
 
 The smoke script checks the default user, writable workdir and empty home, each exact CLI version, a compiled C program, Python venv, Node 22, Git, and handrail-lease doctor. A missing SDK fails the gate.
 

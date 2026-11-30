@@ -22,20 +22,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Read lease SDK pin
-        id: sdk
-        run: echo "sha=$(jq -er '.dependencies["@handrail/lease"] | split("#")[1]' package.json)" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@v4
-        with:
-          repository: c0x65o/handrail-lease-sdk
-          ref: ${{ steps.sdk.outputs.sha }}
-          path: .lease-sdk
-          fetch-depth: 0
-          token: ${{ secrets.LEASE_SDK_READ_TOKEN || github.token }}
-          persist-credentials: false
       - name: Build and test candidate offline
-        env:
-          LEASE_SDK_CHECKOUT: .lease-sdk
         run: |
           scripts/build.sh --pull -t agent-runtime-candidate
           docker run --rm --network none agent-runtime-candidate /opt/agent-runtime/smoke.sh

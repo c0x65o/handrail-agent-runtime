@@ -19,16 +19,13 @@ RUN set -eu; test "$(dpkg --print-architecture)" = amd64; \
     chmod 755 /usr/local/bin/agy; rm /tmp/agy.tar.gz
 
 COPY package.json package-lock.json ./
-# Use the builder's credential-free Git object cache when supplied.
-RUN --mount=type=secret,id=lease_bundle \
+# Install the locked HTTPS Git dependency from its private pinned source cache.
+RUN --mount=type=secret,id=lease_cache,required=true \
     set -eu; \
-    if [ -s /run/secrets/lease_bundle ]; then \
-      git clone --bare /run/secrets/lease_bundle /tmp/lease.git; \
-      git --git-dir=/tmp/lease.git symbolic-ref HEAD refs/heads/build-pin; \
-      export GIT_CONFIG_COUNT=1 \
-        GIT_CONFIG_KEY_0=url.file:///tmp/lease.git.insteadOf \
-        GIT_CONFIG_VALUE_0=https://git@github.com/c0x65o/handrail-lease-sdk.git; \
-    fi; \
+    mkdir /tmp/lease.git; tar -xzf /run/secrets/lease_cache -C /tmp/lease.git; \
+    export GIT_CONFIG_COUNT=1 \
+      GIT_CONFIG_KEY_0=url.file:///tmp/lease.git.insteadOf \
+      GIT_CONFIG_VALUE_0=https://git@github.com/c0x65o/handrail-lease-sdk.git; \
     npm ci --no-audit --no-fund; \
     ln -s /opt/agent-runtime/node_modules/.bin/handrail-lease /usr/local/bin/handrail-lease; \
     npm cache clean --force; \
