@@ -37,7 +37,8 @@ jobs:
           pull_if_present() {
             if docker pull "$1" >pull.log 2>&1; then
               return 0
-            elif grep -Eqi 'manifest unknown|name unknown' pull.log; then
+            elif grep -Eqi 'manifest unknown|name unknown' pull.log ||
+                 grep -Fxq "Error response from daemon: failed to resolve reference \"$1\": $1: not found" pull.log; then
               return 1
             fi
             cat pull.log >&2
